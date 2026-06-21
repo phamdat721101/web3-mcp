@@ -1,0 +1,94 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+      target: api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-postgres}
+    command: ['node', 'scripts/db.mjs', 'up']
+    restart: 'no'
+
+  api:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+      target: api
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-postgres}
+      API_PORT: 3001
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      PRIVY_APP_ID: ${PRIVY_APP_ID:-}
+      PRIVY_APP_SECRET: ${PRIVY_APP_SECRET:-}
+      X402_TREASURY_ADDRESS: ${X402_TREASURY_ADDRESS:-}
+      X402_USDC_ADDRESS: ${X402_USDC_ADDRESS:-}
+      X402_CHAIN_ID: ${X402_CHAIN_ID:-8453}
+      X402_PRO_PRICE_USDC: ${X402_PRO_PRICE_USDC:-5}
+      N_PAYMENT_WEBHOOK_SECRET: ${N_PAYMENT_WEBHOOK_SECRET:-dev-webhook-secret}
+    restart: unless-stopped
+
+  mcp-host:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+      target: mcp-host
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-postgres}
+      MCP_HOST_PORT: 3002
+    restart: unless-stopped
+
+  portal:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+      target: portal
+    depends_on: [api]
+    environment:
+      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:3001}
+      NEXT_PUBLIC_MCP_HOST_BASE_URL: ${NEXT_PUBLIC_MCP_HOST_BASE_URL:-http://localhost:3002}
+      NEXT_PUBLIC_PRIVY_APP_ID: ${NEXT_PUBLIC_PRIVY_APP_ID:-}
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - '80:80'
+      - '443:443'
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [api, portal, mcp-host]
+    restart: unless-stopped
+
+volumes:
+  pg-data:
+  caddy-data:
+  caddy-config:

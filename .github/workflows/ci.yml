@@ -1,0 +1,40 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports: ['54322:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:54322/postgres
+      JWT_SECRET: test-jwt-secret-32-chars-padding-xx
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm install --no-audit --no-fund
+      - run: npm run lint --if-present
+      - run: npm run typecheck --if-present
+      - run: node scripts/db.mjs up
+      - run: npm test
+      - name: smoke emit-mcp
+        run: |
+          npx tsx packages/cli/src/index.ts emit-mcp -o /tmp/emit.ts
+          test -s /tmp/emit.ts

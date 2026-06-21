@@ -1,0 +1,28 @@
+{
+  "name": "@webmcp/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "node --import tsx/esm src/index.ts",
+    "build": "tsc -b",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.11.0",
+    "@phamnim/web3-webmcp": "*",
+    "@webmcp/scanner": "*",
+    "@webmcp/shared": "*",
+    "archiver": "^7.0.1",
+    "hono": "^4.4.0",
+    "nanoid": "^5.0.0",
+    "pg": "^8.11.0",
+    "viem": "^2.21.0"
+  },
+  "devDependencies": {
+    "@types/archiver": "^6.0.2",
+    "@types/pg": "^8.11.0",
+    "tsx": "^4.7.0"
+  }
+}

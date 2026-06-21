@@ -1,0 +1,11 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./packages/shared" },
+    { "path": "./packages/sdk" },
+    { "path": "./packages/scanner" },
+    { "path": "./packages/mcp-host" },
+    { "path": "./packages/cli" },
+    { "path": "./apps/api" }
+  ]
+}

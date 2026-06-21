@@ -1,0 +1,24 @@
+{$DOMAIN:localhost} {
+  encode zstd gzip
+
+  # MCP host (JSON-RPC 2.0)
+  handle_path /mcp/* {
+    reverse_proxy mcp-host:3002
+  }
+
+  # API
+  handle /api/* {
+    reverse_proxy api:3001
+  }
+  handle /auth/* {
+    reverse_proxy api:3001
+  }
+  handle /health {
+    reverse_proxy api:3001
+  }
+
+  # Portal (Next.js)
+  handle {
+    reverse_proxy portal:3000
+  }
+}

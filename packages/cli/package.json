@@ -1,0 +1,28 @@
+{
+  "name": "@phamnim/web3-webmcp-cli",
+  "version": "0.1.0-alpha.1",
+  "description": "CLI for @phamnim/web3-webmcp — login, emit-mcp, whoami, quota, upgrade",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "web3-webmcp": "./src/index.ts"
+  },
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "test": "vitest run",
+    "start": "tsx src/index.ts"
+  },
+  "dependencies": {
+    "@phamnim/web3-webmcp": "*",
+    "@webmcp/shared": "*",
+    "commander": "^12.0.0",
+    "open": "^10.0.0"
+  },
+  "devDependencies": {
+    "tsx": "^4.7.0"
+  }
+}

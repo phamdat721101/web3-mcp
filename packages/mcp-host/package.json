@@ -1,0 +1,21 @@
+{
+  "name": "@webmcp/mcp-host",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "node --import tsx/esm src/index.ts",
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.11.0",
+    "@webmcp/shared": "*",
+    "hono": "^4.4.0",
+    "pg": "^8.11.0"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.11.0",
+    "tsx": "^4.7.0"
+  }
+}

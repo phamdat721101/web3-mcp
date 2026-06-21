@@ -1,0 +1,53 @@
+{
+  "name": "@phamnim/web3-webmcp",
+  "version": "0.1.0-alpha.1",
+  "description": "Web3-aware WebMCP SDK — 15 canonical primitives + 4 wallet adapters + MCP server emitter",
+  "license": "MIT",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./adapters/wagmi": "./src/adapters/wagmi.ts",
+    "./adapters/walletconnect": "./src/adapters/walletconnect.ts",
+    "./adapters/privy": "./src/adapters/privy.ts",
+    "./adapters/rainbowkit": "./src/adapters/rainbowkit.ts",
+    "./emitter": "./src/emitter/index.ts"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "dev": "tsc -b -w",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@webmcp/shared": "*"
+  },
+  "peerDependencies": {
+    "@mcp-b/global": "^0.x",
+    "@privy-io/react-auth": "^1.0.0 || ^2.0.0",
+    "@walletconnect/sign-client": "^2.0.0",
+    "viem": "^2.0.0",
+    "wagmi": "^2.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@mcp-b/global": {
+      "optional": true
+    },
+    "@privy-io/react-auth": {
+      "optional": true
+    },
+    "@walletconnect/sign-client": {
+      "optional": true
+    },
+    "viem": {
+      "optional": true
+    },
+    "wagmi": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/jsdom": "^21.1.0",
+    "jsdom": "^27.0.1"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "name": "web3-webmcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Greenfield monorepo for @phamnim/web3-webmcp SDK + no-code portal + freemium SaaS",
+  "license": "MIT",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  },
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "dev": "node scripts/dev.mjs",
+    "dev:api": "npm --workspace apps/api run dev",
+    "dev:portal": "npm --workspace apps/portal run dev",
+    "dev:host": "npm --workspace packages/mcp-host run dev",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint . --ext .ts,.tsx",
+    "typecheck": "tsc -b",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:migrate": "node scripts/db.mjs up",
+    "db:reset": "node scripts/db.mjs reset",
+    "db:expire": "node -e \"import('pg').then(async ({default:pg})=>{const u=process.env.DATABASE_URL;const c=new pg.Client({connectionString:u,ssl:/(?:localhost|127\\.0\\.0\\.1)/.test(u)?false:{rejectUnauthorized:false}});await c.connect();const r=await c.query('select webmcp.expire_past_due_subscriptions() as n');console.log('expired',r.rows[0].n);await c.end();})\"",
+    "db:payout": "node scripts/payout.mjs",
+    "scan": "npm --workspace packages/scanner run scan --"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@typescript-eslint/eslint-plugin": "^7.0.0",
+    "@typescript-eslint/parser": "^7.0.0",
+    "embedded-postgres": "^18.4.0-beta.17",
+    "eslint": "^8.57.0",
+    "prettier": "^3.2.0",
+    "tsx": "^4.7.0",
+    "typescript": "^5.4.0",
+    "vitest": "^1.4.0"
+  }
+}

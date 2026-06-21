@@ -1,0 +1,26 @@
+name: webmcp-generator
+description: Generate self-hosted MCP servers from web3 dApp URLs. Free tier 3 lifetime across portal + SDK + CLI + agent skill.
+version: 0.1.0
+auth_required: true
+auth_endpoint: ${API_BASE_URL:-http://localhost:3001}/api/v1/auth/skill
+quota_check_endpoint: ${API_BASE_URL:-http://localhost:3001}/api/v1/me/quota
+upgrade_endpoint: ${API_BASE_URL:-http://localhost:3001}/api/v1/upgrade/x402
+actions:
+  - name: scan-and-generate
+    description: Scan a dApp URL and generate a self-host MCP server bundle
+    input:
+      url: string
+      config:
+        type: object
+        properties:
+          serverName: string
+          paid: boolean
+    output:
+      slug: string
+      shareUrl: string
+      quotaRemaining: number
+on_402:
+  hint: |
+    Free quota exhausted. Run `npx web3-webmcp upgrade` or visit the upgrade URL
+    returned in the WWW-Authenticate header. Pro tier unlocks unlimited generations
+    via x402-USDC subscription (no Stripe).

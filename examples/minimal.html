@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>web3-webmcp · minimal example</title>
+    <style>
+      body {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        max-width: 720px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+        line-height: 1.5;
+      }
+      h1 {
+        font-size: 1.4rem;
+      }
+      pre {
+        background: #0b1020;
+        color: #b6ffce;
+        padding: 1rem;
+        border-radius: 6px;
+        overflow-x: auto;
+      }
+      form {
+        border: 1px solid #ddd;
+        padding: 1rem;
+        border-radius: 6px;
+      }
+      input,
+      button {
+        font: inherit;
+        padding: 0.4rem 0.6rem;
+      }
+      .row {
+        margin: 0.5rem 0;
+      }
+      #log {
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>web3-webmcp — minimal demo</h1>
+    <p>
+      Open the browser console to see the SDK initialize. This demo shows both APIs:
+      <strong>declarative</strong> (HTML attributes) and <strong>imperative</strong> (JS).
+    </p>
+
+    <h2>1. Declarative — HTML form becomes a tool</h2>
+    <form
+      data-tool-name="payment.send"
+      data-tool-description="Send USDC to a wallet address"
+      onsubmit="event.preventDefault(); document.getElementById('log').textContent += '\n[form] submitted ' + new FormData(event.target).get('to') + ' ' + new FormData(event.target).get('amount');"
+    >
+      <div class="row">
+        <label>To: <input name="to" type="text" data-tool-format="address" required /></label>
+      </div>
+      <div class="row">
+        <label
+          >Amount: <input name="amount" type="number" data-tool-format="decimal" required
+        /></label>
+      </div>
+      <button type="submit">Send</button>
+    </form>
+
+    <h2>2. Imperative — register a custom tool</h2>
+    <button id="btn">Run demo.echo via imperative API</button>
+
+    <h2>Log</h2>
+    <pre id="log">[boot] waiting for SDK…</pre>
+
+    <!-- SDK is loaded by `npm run dev` (vite serves examples/) — see README -->
+    <script type="module" src="/sdk.bootstrap.js"></script>
+  </body>
+</html>

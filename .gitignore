@@ -1,0 +1,134 @@
+# =============================================================
+#  web3-webmcp · .gitignore
+#  Categories: deps · build · cache · runtime · editor · secrets · vendor
+#
+#  Rule: deny by default for compiled / build / credential shapes,
+#        whitelist documented templates only (.env.example, secrets.example.*).
+# =============================================================
+
+# --- Dependencies ---
+node_modules/
+.pnp
+.pnp.js
+.yarn/cache/
+.yarn/install-state.gz
+
+# --- Build & compiled output (TypeScript / JavaScript) ---
+dist/
+build/
+out/
+.next/
+.turbo/
+.parcel-cache/
+.swc/
+.rollup.cache/
+.vite/
+*.tsbuildinfo
+*.d.ts.map
+*.js.map
+*.css.map
+*.tgz
+*.tar.gz
+*.zip
+
+# --- Other languages (defensive — repo is TS but archives may end up here) ---
+__pycache__/
+*.pyc
+*.pyo
+target/
+*.class
+*.o
+*.a
+*.so
+*.dylib
+*.exe
+*.dll
+
+# --- Test, lint, type, npm cache ---
+coverage/
+.nyc_output/
+.cache/
+.eslintcache
+.stylelintcache
+.npm/
+.tsbuildinfo
+
+# --- Local runtime state (embedded postgres, run logs, tmp) ---
+.run-data/
+.run-logs/
+*.log
+logs/
+tmp/
+temp/
+
+# --- Editor / OS ---
+.DS_Store
+Thumbs.db
+.idea/
+.fleet/
+.history/
+*.iml
+*.swp
+*.swo
+*.bak
+*.orig
+*.rej
+*~
+\#*\#
+.\#*
+
+# --- Env files (NEVER COMMIT real env) ---
+# Allow only the documented templates.
+.env
+.env.*
+!.env.example
+!.env.sample
+
+# --- Generic credentials & private keys (NEVER COMMIT) ---
+*.pem
+*.key
+!*.public.key
+!*.pub.pem
+*.p12
+*.pfx
+*.crt
+*.csr
+*.cer
+*.gpg
+*.asc
+secrets.*
+!secrets.example.*
+credentials.*
+!credentials.example.*
+
+# --- Project-specific credential files ---
+# CLI-generated ed25519 signing keypairs (web3-webmcp sign <domain>)
+.webmcp-*.key.pem
+.webmcp-*.private.pem
+auth.json
+.webmcp/
+
+# --- Cloud / SSH / package-registry credentials ---
+service-account*.json
+gcp-key*.json
+firebase-adminsdk*.json
+id_rsa*
+id_ed25519*
+id_ecdsa*
+.aws/
+.gcp/
+.azure/
+.ssh/
+.netrc
+.npmrc
+.yarnrc
+.yarnrc.yml
+!.npmrc.example
+!.yarnrc.example
+
+# --- Vendor caches ---
+.vercel/
+.supabase/
+.netlify/
+.wrangler/
+.serverless/
