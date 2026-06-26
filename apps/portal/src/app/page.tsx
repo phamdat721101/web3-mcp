@@ -4,6 +4,31 @@ import { useEffect, useState } from 'react';
 
 const API = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:3001';
 
+/** Decode a JWT's `exp` claim without verifying — purely to expire stale localStorage
+ *  sessions before they hit the server. The server still re-verifies signature + exp. */
+function decodeJwtExp(token: string): number {
+  try {
+    const payload = token.split('.')[1];
+    if (!payload) return 0;
+    const json = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))) as { exp?: unknown };
+    return typeof json.exp === 'number' ? json.exp : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** RFC-7807 problem+json → human-readable detail. Falls back to raw text on parse failure. */
+function problemDetail(text: string): string {
+  try {
+    const j = JSON.parse(text) as { detail?: unknown; title?: unknown };
+    if (typeof j.detail === 'string') return j.detail;
+    if (typeof j.title === 'string') return j.title;
+  } catch {
+    /* not JSON */
+  }
+  return text || 'Request failed';
+}
+
 interface GenericTool {
   name: string;
   description: string;
@@ -74,30 +99,66 @@ export default function Page() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Hydrate auth from localStorage
+  // Hydrate auth from localStorage — purge if signature TTL has already elapsed
+  // so we never paint a "logged in" header for a dead token.
   useEffect(() => {
-    const t = typeof window !== 'undefined' ? window.localStorage.getItem('webmcp_auth') : null;
-    if (t) setAuth(JSON.parse(t) as Auth);
+    if (typeof window === 'undefined') return;
+    const t = window.localStorage.getItem('webmcp_auth');
+    if (!t) return;
+    try {
+      const parsed = JSON.parse(t) as Auth;
+      if (decodeJwtExp(parsed.token) > Math.floor(Date.now() / 1000)) {
+        setAuth(parsed);
+      } else {
+        window.localStorage.removeItem('webmcp_auth');
+        setError('Your session expired. Please sign in again.');
+      }
+    } catch {
+      window.localStorage.removeItem('webmcp_auth');
+    }
   }, []);
   useEffect(() => {
     if (auth) window.localStorage.setItem('webmcp_auth', JSON.stringify(auth));
   }, [auth]);
 
+  /**
+   * Single source of truth for API calls — handles auth header, 401 auto-logout,
+   * and RFC-7807 error parsing. Replaces three near-identical fetch sites.
+   * Per AGENTS.md: no per-handler duplication of try/catch + parse + error-shape.
+   */
+  async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const headers: Record<string, string> = {
+      'content-type': 'application/json',
+      ...((init.headers as Record<string, string>) ?? {}),
+    };
+    if (auth) headers.authorization = `Bearer ${auth.token}`;
+    const r = await fetch(`${API}${path}`, { ...init, headers });
+    if (r.status === 401) {
+      // Stale or revoked token — clear and bounce back to the sign-in screen.
+      window.localStorage.removeItem('webmcp_auth');
+      setAuth(null);
+      throw new Error('Your session expired. Please sign in again.');
+    }
+    if (!r.ok) throw new Error(problemDetail(await r.text()));
+    return (await r.json()) as T;
+  }
+
   async function devLogin() {
     setError(null);
+    // Random privy-id; no wallet hint. The server accepts `dev:<id>` without
+    // a wallet, which keeps `users.wallet_address` NULL — and NULLs never
+    // violate the `users_wallet_address_key` UNIQUE constraint, so fresh
+    // dev logins are collision-free by construction. Production uses Privy.
     const id = `user_${Math.random().toString(36).slice(2, 10)}`;
-    const wallet = `0x${'a'.repeat(40)}`;
-    const r = await fetch(`${API}/api/v1/auth/privy`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ token: `dev:${id}:${wallet}` }),
-    });
-    const j = (await r.json()) as Auth & { detail?: string };
-    if (!r.ok) {
-      setError(j.detail ?? 'login failed');
-      return;
+    try {
+      const a = await api<Auth>('/api/v1/auth/privy', {
+        method: 'POST',
+        body: JSON.stringify({ token: `dev:${id}` }),
+      });
+      setAuth(a);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'login failed');
     }
-    setAuth(j);
   }
 
   async function runScan() {
@@ -105,13 +166,10 @@ export default function Page() {
     setBusy(true);
     setError(null);
     try {
-      const r = await fetch(`${API}/api/v1/scan`, {
+      const j = await api<Detection>('/api/v1/scan', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${auth.token}` },
         body: JSON.stringify({ url }),
       });
-      if (!r.ok) throw new Error(await r.text());
-      const j = (await r.json()) as Detection;
       setDetection(j);
       setEnabled(new Set(j.primitives.filter((p) => p.detected).map((p) => p.name)));
       // v0.2.6 — auto-enable all LLM-extracted tools so the bundle is useful
@@ -135,9 +193,19 @@ export default function Page() {
       for (const [toolName, priceMicroUsdc] of Object.entries(toolPrices)) {
         if (priceMicroUsdc > 0) monetize[toolName] = { priceMicroUsdc, payTo, chainId: 8453 };
       }
-      const r = await fetch(`${API}/api/v1/generate`, {
+      // v0.2.6: quota is unlimited (`consumeQuota` never throws) so we route
+      // /generate through the same single `api()` helper as the rest. If a
+      // future product decision re-enables quota gating, the 402 path will
+      // surface via RFC-7807 .detail in the error UI — no per-handler branch.
+      const j = await api<{
+        slug: string;
+        shareUrl: string;
+        quotaRemaining: number;
+        mode?: 'self-host' | 'hosted-proxy';
+        hostedScriptTag?: string;
+        hostedEndpoint?: string;
+      }>('/api/v1/generate', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${auth.token}` },
         body: JSON.stringify({
           surface: 'portal',
           name,
@@ -151,21 +219,6 @@ export default function Page() {
           genericTools: (detection?.genericTools ?? []).filter((t) => enabledGeneric.has(t.name)),
         }),
       });
-      if (r.status === 402) {
-        const j = (await r.json()) as { upgrade_url?: string; detail?: string };
-        setError(`Quota exhausted. ${j.detail ?? ''}`);
-        if (j.upgrade_url) window.open(j.upgrade_url, '_blank');
-        return;
-      }
-      if (!r.ok) throw new Error(await r.text());
-      const j = (await r.json()) as {
-        slug: string;
-        shareUrl: string;
-        quotaRemaining: number;
-        mode?: 'self-host' | 'hosted-proxy';
-        hostedScriptTag?: string;
-        hostedEndpoint?: string;
-      };
       setResult(j);
       setAuth({ ...auth, user: { ...auth.user, quotaRemaining: j.quotaRemaining } });
       setStep(4);

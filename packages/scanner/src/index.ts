@@ -186,17 +186,21 @@ export async function scan(
   const domFeatures = parseHtml(html, url);
   const webMCPCalls = detectWebMCP(corpus, html);
 
-  // Run web3 detectors and LLM analyze in parallel — analyze falls back to the
-  // deterministic synthesizer when LLM_PROVIDER is unset OR when the LLM throws.
+  // Run web3 detectors and LLM analyze in parallel. The LLM path falls back
+  // to the deterministic synthesizer in two cases (treated identically per
+  // v0.2.5 anchor 4 "no site is ever empty"):
+  //   (a) the LLM throws (timeout / 5xx / auth) — `.catch()` below
+  //   (b) the LLM succeeds but returns 0 valid tools (provenance dropped them
+  //       all, or the corpus had nothing the model could ground) — handled
+  //       after the await by checking `llmTools.length`.
   const bundleSamples = bundles.filter((b) => b.length > 0);
-  const [primitives, walletAdapter, chains, llmTools] = await Promise.all([
+  const [primitives, walletAdapter, chains, llmRaw] = await Promise.all([
     Promise.resolve(DETECTORS.map((d) => ({ name: d.name, ...runDetector(d, corpus) }))),
     Promise.resolve(detectAdapter(corpus)),
     Promise.resolve(detectChains(corpus)),
-    analyze({ url, html, scriptBundleSamples: bundleSamples, domFeatures, webMCPCalls }).catch(
-      () => synthesizeWithoutLlm(domFeatures, webMCPCalls),
-    ),
+    analyze({ url, html, scriptBundleSamples: bundleSamples, domFeatures, webMCPCalls }).catch(() => [] as GenericToolPrimitive[]),
   ]);
+  const llmTools = llmRaw.length > 0 ? llmRaw : synthesizeWithoutLlm(domFeatures, webMCPCalls);
 
   // v0.2.6 — merge L4 (deterministic openapi) with L3 (LLM) tools. Openapi wins
   // on name conflict because its schema + call template is the ground truth.

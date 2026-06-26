@@ -408,6 +408,74 @@ export function synthesizeWithoutLlm(dom: DomFeatures, webmcp: WebMCPCall[]): Ge
     });
   }
 
+  // 5. Navigation → goto-X tools (internal links the agent can route to).
+  // SPA static-HTML often surfaces nothing else, so this is the floor that
+  // keeps the result non-empty when forms/tables/aria-actions are absent.
+  const seenNames = new Set(out.map((t) => t.name));
+  for (const l of dom.links.filter((x) => x.isInternal).slice(0, 8)) {
+    if (out.length >= MAX_FALLBACK_TOOLS) break;
+    const label = (l.text || l.ariaLabel || l.href).trim();
+    if (!label || !l.href) continue;
+    const name = `goto-${slugify(l.href)}`;
+    if (seenNames.has(name)) continue;
+    seenNames.add(name);
+    out.push({
+      name,
+      description: `Navigate to "${label}" (${l.href})`,
+      inputSchema: { type: 'object', properties: {}, required: [] },
+      semantics: 'read',
+      ...(l.href.startsWith('http') ? { call: { method: 'GET', urlTemplate: l.href } } : {}),
+      source: 'navigation',
+      sourceEvidence: `${l.href} ${label}`.toLowerCase().slice(0, 80),
+      confidence: 0.7,
+      proposedPrice: { priceMicroUsdc: 0 },
+    });
+  }
+
+  // 6. Structured data → get-X tools per @type (JSON-LD + microdata).
+  for (const sd of [...dom.jsonLd, ...dom.microdata].slice(0, 5)) {
+    if (out.length >= MAX_FALLBACK_TOOLS) break;
+    const rec = sd as Record<string, unknown>;
+    const t = rec['@type'] ?? rec.type;
+    if (typeof t !== 'string' || !t) continue;
+    const name = `get-${slugify(t)}`;
+    if (seenNames.has(name)) continue;
+    seenNames.add(name);
+    out.push({
+      name,
+      description: `Get the ${t} record described on this page`,
+      inputSchema: { type: 'object', properties: {}, required: [] },
+      semantics: 'read',
+      source: 'structured-data',
+      sourceEvidence: JSON.stringify({ '@type': t }).toLowerCase().slice(0, 80),
+      confidence: 0.6,
+      proposedPrice: { priceMicroUsdc: 0 },
+    });
+  }
+
+  // 7. Buttons without data-action → action tools from text/aria-label.
+  // Lower confidence than the data-action path; elastic against the overall
+  // MAX_FALLBACK_TOOLS cap (no inner slice — let dedup filter raw duplicates
+  // so filter-chip-heavy SPAs don't waste budget on repeated "All" buttons).
+  for (const b of dom.buttons.filter((x) => !x.dataAction && (x.ariaLabel || x.text))) {
+    if (out.length >= MAX_FALLBACK_TOOLS) break;
+    const label = ((b.ariaLabel || b.text) ?? '').trim();
+    if (!label) continue;
+    const name = slugify(label);
+    if (seenNames.has(name)) continue;
+    seenNames.add(name);
+    out.push({
+      name,
+      description: `Trigger "${label}"`,
+      inputSchema: { type: 'object', properties: {}, required: [] },
+      semantics: 'write',
+      source: 'button',
+      sourceEvidence: `[${label}]`.toLowerCase().slice(0, 80),
+      confidence: 0.7,
+      proposedPrice: { priceMicroUsdc: 0 },
+    });
+  }
+
   return out;
 }
 

@@ -226,6 +226,47 @@ describe('analyze.synthesizeWithoutLlm — deterministic fallback (Task 7)', () 
     expect(out).toHaveLength(1);
     expect(out[0]).toMatchObject({ name: 'foo', description: 'F', source: 'existing-webmcp', confidence: 1.0 });
   });
+
+  it('emits goto-* tools from internal navigation links (SPA floor)', () => {
+    const dom: DomFeatures = {
+      ...emptyDomFeatures(),
+      title: 'YieldApp',
+      links: [
+        { href: 'https://yield.example/pools', text: 'Pools', isInternal: true },
+        { href: 'https://yield.example/stake', text: 'Stake', isInternal: true },
+        { href: 'https://twitter.com/x', text: 'Twitter', isInternal: false }, // external, skipped
+      ],
+    };
+    const out = synthesizeWithoutLlm(dom, []);
+    expect(out.length).toBe(2);
+    expect(out.every((t) => t.source === 'navigation')).toBe(true);
+    expect(out.find((t) => t.name.includes('pools'))).toBeDefined();
+    expect(out.find((t) => t.name.includes('stake'))).toBeDefined();
+  });
+
+  it('emits get-* tools from JSON-LD structured data', () => {
+    const dom: DomFeatures = {
+      ...emptyDomFeatures(),
+      title: 'Product page',
+      jsonLd: [{ '@context': 'https://schema.org', '@type': 'Product', name: 'Widget' }],
+    };
+    const out = synthesizeWithoutLlm(dom, []);
+    expect(out.length).toBe(1);
+    expect(out[0]!.source).toBe('structured-data');
+    expect(out[0]!.name).toBe('get-product');
+  });
+
+  it('emits action tools from buttons with only aria-label (no data-action)', () => {
+    const dom: DomFeatures = {
+      ...emptyDomFeatures(),
+      title: 'App',
+      buttons: [{ text: 'Connect Wallet', ariaLabel: 'Open wallet connection modal' }],
+    };
+    const out = synthesizeWithoutLlm(dom, []);
+    expect(out.length).toBe(1);
+    expect(out[0]!.source).toBe('button');
+    expect(out[0]!.confidence).toBe(0.7); // lower than data-action path's 0.85
+  });
 });
 
 describe('analyze() — LLM-unavailable path uses fallback (Task 7)', () => {
